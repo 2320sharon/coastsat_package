@@ -18,6 +18,12 @@ on:
 jobs:
   build:
     name: Build and deploy to PyPI
+    # Only publish from a version tag even when started by hand.
+    if: startsWith(github.ref, 'refs/tags/v')
+    # The "pypi" environment requires a reviewer's approval in GitHub before this job starts.
+    environment:
+      name: pypi
+      url: https://pypi.org/p/coastsat_package
     runs-on: "ubuntu-latest"
     defaults:
       run:
