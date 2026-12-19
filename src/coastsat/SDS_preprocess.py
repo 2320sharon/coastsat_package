@@ -887,7 +887,7 @@ def preprocess_single(
             im_nodata = np.logical_or(im_zeros, im_nodata)
             if "merged" in fn_ms:
                 im_nodata = morphology.dilation(
-                    im_nodata, SDS_tools.footprint_square(5)
+                    im_nodata, morphology.footprint_rectangle((5, 5))
                 )
             # update cloud mask with all the nodata pixels
             # v0.1.40 change : might be bug
@@ -915,7 +915,7 @@ def preprocess_single(
             cloud_mask = np.logical_or(cloud_mask, im_nodata)
             if "merged" in fn_ms:
                 im_nodata = morphology.dilation(
-                    im_nodata, SDS_tools.footprint_square(5)
+                    im_nodata, morphology.footprint_rectangle((5, 5))
                 )
             # move cloud mask to above if statement to avoid bug in v0.1.40
 
@@ -986,7 +986,7 @@ def create_cloud_mask(im_QA, satname, cloud_mask_issue, collection):
     # remove cloud pixels that form very thin features. These are beach or swash pixels that are
     # erroneously identified as clouds by the CFMASK algorithm applied to the images by the USGS.
     if sum(sum(cloud_mask)) > 0 and sum(sum(~cloud_mask)) > 0:
-        cloud_mask = morphology.remove_small_objects(
+        cloud_mask = SDS_tools.remove_small_objects(
             cloud_mask, min_size=40, connectivity=1
         )
     # this is only for if the cloud mask was applied to the shoreline accidentally
@@ -994,11 +994,11 @@ def create_cloud_mask(im_QA, satname, cloud_mask_issue, collection):
         cloud_mask = np.zeros_like(im_QA, dtype=bool)
         for value in cloud_values:
             cloud_mask_temp = np.isin(im_QA, value)
-            elem = SDS_tools.footprint_square(6)  # use a square of width 6 pixels
-            cloud_mask_temp = SDS_tools.binary_opening(
+            elem = morphology.footprint_rectangle((6, 6))  # use a square of width 6 pixels
+            cloud_mask_temp = morphology.opening(
                 cloud_mask_temp, elem
             )  # perform image opening
-            cloud_mask_temp = morphology.remove_small_objects(
+            cloud_mask_temp = SDS_tools.remove_small_objects(
                 cloud_mask_temp, min_size=100, connectivity=1
             )
             cloud_mask = np.logical_or(cloud_mask, cloud_mask_temp)
@@ -1029,8 +1029,8 @@ def create_s2cloudless_mask(cloud_prob, s2cloudless_prob=60):
     # find which pixels have bits corresponding to cloud values
     cloud_mask = cloud_prob > s2cloudless_prob
     # dilate cloud mask
-    elem = SDS_tools.footprint_square(6)  # use a square of width 6 pixels
-    cloud_mask = SDS_tools.binary_opening(cloud_mask, elem)  # perform image opening
+    elem = morphology.footprint_rectangle((6, 6))  # use a square of width 6 pixels
+    cloud_mask = morphology.opening(cloud_mask, elem)  # perform image opening
 
     return cloud_mask
 

@@ -1,18 +1,25 @@
 """Tests for SDS_shoreline: cloud metrics, the shoreline buffer, extraction, classifiers."""
 
 from datetime import datetime
+import inspect
 import os
 from pathlib import Path
+import re
 import sys
 from unittest.mock import MagicMock
+import warnings
 
 import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from coastsat import SDS_preprocess, SDS_shoreline
-from coastsat.SDS_shoreline import compute_cloud_metrics, create_shoreline_buffer
+from coastsat import SDS_preprocess, SDS_shoreline, SDS_tools
+from coastsat.SDS_shoreline import (
+    compute_cloud_metrics,
+    create_shoreline_buffer,
+    otsu_threshold,
+)
 
 
 # =================================================================================== #
@@ -426,3 +433,59 @@ def test_packaged_latest_model_loads_without_fallback(capsys):
     )
     assert hasattr(clf, "predict")
     assert "Using the default model" not in capsys.readouterr().out
+
+
+# =================================================================================== #
+# SDS_tools.remove_small_objects: same result on every scikit-image
+# =================================================================================== #
+# skimage 0.26 changed min_size=N to drop objects of exactly N pixels, so these pin the boundary.
+
+
+def bar(length):
+    """One horizontal object of `length` pixels."""
+    im = np.zeros((3, length + 2), dtype=bool)
+    im[1, 1 : 1 + length] = True
+    return im
+
+
+@pytest.mark.parametrize("threshold", [2, 40, 45.0, np.ceil(4500 / 10**2)])
+@pytest.mark.parametrize("connectivity", [1, 2])
+def test_remove_small_objects_keeps_exactly_min_size(threshold, connectivity):
+    n = int(threshold)
+    assert SDS_tools.remove_small_objects(bar(n), threshold, connectivity).sum() == n
+    assert not SDS_tools.remove_small_objects(bar(n - 1), threshold, connectivity).any()
+
+
+def test_remove_small_objects_rounds_a_fractional_threshold_up():
+    assert not SDS_tools.remove_small_objects(bar(44), 44.5).any()
+    assert SDS_tools.remove_small_objects(bar(45), 44.5).sum() == 45
+
+
+@pytest.mark.parametrize("threshold", [0, 1])
+def test_remove_small_objects_zero_or_one_removes_nothing(threshold):
+    assert SDS_tools.remove_small_objects(bar(1), threshold).sum() == 1
+
+
+def test_remove_small_objects_passes_connectivity_through():
+    diagonal = np.eye(7, dtype=bool)  # one object at connectivity 2, seven at 1
+    assert SDS_tools.remove_small_objects(diagonal, 7, connectivity=2).sum() == 7
+    assert not SDS_tools.remove_small_objects(diagonal, 7, connectivity=1).any()
+
+
+def test_remove_small_objects_emits_no_warning():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        SDS_tools.remove_small_objects(bar(10), 5, connectivity=2)
+
+
+def test_otsu_threshold_keeps_an_object_exactly_at_the_minimum():
+    im = np.full((20, 20), -20.0)
+    im[2:5, 2:5] = -5.0  # 9 pixels
+    im[10:20, :] = -5.0
+    assert otsu_threshold(im, 9)[0][2:5, 2:5].all()
+    assert not otsu_threshold(im, 10)[0][2:5, 2:5].any()
+
+
+@pytest.mark.parametrize("module", [SDS_preprocess, SDS_shoreline])
+def test_no_direct_skimage_remove_small_objects_calls(module):
+    assert not re.search(r"morphology\.remove_small_objects\(", inspect.getsource(module))

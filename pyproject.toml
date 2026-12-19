@@ -20,6 +20,7 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Operating System :: OS Independent",
   "Topic :: Scientific/Engineering :: GIS",
 ]
@@ -81,6 +82,11 @@ markers = [
   "perf: long-running performance benchmark; deselect with -m 'not perf'",
 ]
 xfail_strict = true
+filterwarnings = [
+  "error::DeprecationWarning:coastsat.*",
+  "error::PendingDeprecationWarning:coastsat.*",
+  "error::FutureWarning:coastsat.*",
+]
 
 [tool.setuptools]
 include-package-data = true
@@ -104,7 +110,8 @@ platforms = ["linux-64", "win-64", "osx-64", "osx-arm64"]
 conda-forge = "conda-pypi-map.json"
 
 [tool.pixi.dependencies]
-python = "3.11.*"
+# Pinned per environment by the py3xx features below.
+python = ">=3.10,<3.15"
 astropy = "*"
 earthengine-api = ">=0.1.304"
 gdal = "*"
@@ -136,6 +143,13 @@ auth = "earthengine authenticate"
 smoke = "python -c \"import coastsat, ee, geopandas, numpy, pandas, PyQt5; from osgeo import gdal; print('CoastSat environment OK')\""
 test = { cmd = "pixi run -e test pytest", env = { MPLBACKEND = "Agg" } }
 test-cov = { cmd = "pixi run -e test pytest --cov=coastsat --cov-report=term-missing", env = { MPLBACKEND = "Agg" } }
+# Run the suite on one Python version, or on every supported version with `pixi run test-all`.
+test-py310 = { cmd = "pixi run -e test-py310 pytest", env = { MPLBACKEND = "Agg" } }
+test-py311 = { cmd = "pixi run -e test-py311 pytest", env = { MPLBACKEND = "Agg" } }
+test-py312 = { cmd = "pixi run -e test-py312 pytest", env = { MPLBACKEND = "Agg" } }
+test-py313 = { cmd = "pixi run -e test-py313 pytest", env = { MPLBACKEND = "Agg" } }
+test-py314 = { cmd = "pixi run -e test-py314 pytest", env = { MPLBACKEND = "Agg" } }
+test-all = { depends-on = ["test-py310", "test-py311", "test-py312", "test-py313", "test-py314"] }
 
 [tool.pixi.feature.notebook.dependencies]
 ipykernel = "*"
@@ -160,10 +174,35 @@ format = "ruff format src tests"
 build-package = "python -m build"
 check-package = "twine check dist/*"
 
+[tool.pixi.feature.py310.dependencies]
+python = "3.10.*"
+
+[tool.pixi.feature.py311.dependencies]
+python = "3.11.*"
+
+[tool.pixi.feature.py312.dependencies]
+python = "3.12.*"
+
+[tool.pixi.feature.py313.dependencies]
+python = "3.13.*"
+
+[tool.pixi.feature.py314]
+# conda-forge stopped building onnxruntime for Intel Macs (osx-64) before Python 3.14 support.
+platforms = ["linux-64", "win-64", "osx-arm64"]
+
+[tool.pixi.feature.py314.dependencies]
+python = "3.14.*"
+
 [tool.pixi.environments]
-default = { features = [], solve-group = "coastsat" }
-notebook = { features = ["notebook"], solve-group = "coastsat" }
-test = { features = ["test"], solve-group = "coastsat" }
+default = { features = ["py311"], solve-group = "coastsat" }
+notebook = { features = ["py311", "notebook"], solve-group = "coastsat" }
+test = { features = ["py311", "test"], solve-group = "coastsat" }
 # A superset of every other environment. The shared solve-group means the pytest run here
 # and in the `test` environment use identical package versions.
-dev = { features = ["notebook", "test", "dev"], solve-group = "coastsat" }
+dev = { features = ["py311", "notebook", "test", "dev"], solve-group = "coastsat" }
+# One test environment per supported Python version. Each is solved independently, so no solve-group.
+test-py310 = ["py310", "test"]
+test-py311 = ["py311", "test"]
+test-py312 = ["py312", "test"]
+test-py313 = ["py313", "test"]
+test-py314 = ["py314", "test"]

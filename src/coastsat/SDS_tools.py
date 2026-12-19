@@ -5,6 +5,7 @@ Author: Kilian Vos, Water Research Laboratory, University of New South Wales
 """
 
 # Standard library imports
+import inspect
 import os
 import re
 from datetime import datetime, timedelta
@@ -57,26 +58,8 @@ _POL_RE = re.compile(
 # SCIKIT-IMAGE COMPATIBILITY
 ###################################################################################################
 
-# scikit-image is retiring two spellings we rely on, on different schedules:
-# morphology.square() is deprecated since 0.25 and goes in 0.27, and the
-# morphology.binary_* operators are deprecated since 0.26 and go in 0.28. Their
-# replacements are not available on older installs -- footprint_rectangle() only
-# exists from 0.25. So resolve the spelling against whatever is
-# installed rather than hard-coding either one.
-#
-# Switching binary_dilation()/binary_opening() to dilation()/opening() is only safe
-# because every footprint we pass (square, disk) is symmetric under 180-degree
-# rotation; the deprecation notice warns that the replacements skip the footprint
-# mirroring, which changes results for non-symmetric footprints only. Below 0.25 we
-# keep calling the original binary_* functions, so behaviour on old installs is
-# untouched rather than merely believed-equivalent.
-#
-# One flag drives both swaps, so the operators switch at 0.25 rather than at 0.26
-# when they were actually deprecated. That is deliberate -- it keeps a single
-# version boundary instead of two -- and is safe because dilation()/opening() have
-# accepted boolean input and matched the binary_* results for symmetric footprints
-# for far longer than either deprecation.
-_HAS_FOOTPRINT_RECTANGLE = hasattr(morphology, "footprint_rectangle")
+# skimage 0.26 replaced remove_small_objects(min_size) with max_size.
+_HAS_MAX_SIZE = "max_size" in inspect.signature(morphology.remove_small_objects).parameters
 
 
 def to_bool(value, name: str = "value") -> bool:
@@ -106,25 +89,24 @@ def to_bool(value, name: str = "value") -> bool:
     return bool(value)
 
 
-def footprint_square(width: int) -> np.ndarray:
-    """Square footprint of side `width`, spelled for the installed scikit-image."""
-    if _HAS_FOOTPRINT_RECTANGLE:
-        return morphology.footprint_rectangle((width, width))
-    return morphology.square(width)
+def remove_small_objects(ar: np.ndarray, min_size: float, connectivity: int = 1) -> np.ndarray:
+    """
+    Removes connected objects smaller than `min_size` pixels from a boolean mask.
 
+    Args:
+        ar (np.ndarray): Boolean mask (e.g. sand, water or cloud pixels).
+        min_size (float): Smallest object, in pixels, to keep. An object of exactly
+            `min_size` pixels survives. A fractional value is rounded up, and 0 or 1
+            removes nothing.
+        connectivity (int): Pixels that count as touching: 1 = edges only,
+            2 = edges and diagonals.
 
-def binary_opening(image: np.ndarray, footprint: np.ndarray) -> np.ndarray:
-    """Binary morphological opening, spelled for the installed scikit-image."""
-    if _HAS_FOOTPRINT_RECTANGLE:
-        return morphology.opening(image, footprint)
-    return morphology.binary_opening(image, footprint)
-
-
-def binary_dilation(image: np.ndarray, footprint: np.ndarray) -> np.ndarray:
-    """Binary morphological dilation, spelled for the installed scikit-image."""
-    if _HAS_FOOTPRINT_RECTANGLE:
-        return morphology.dilation(image, footprint)
-    return morphology.binary_dilation(image, footprint)
+    Returns:
+        np.ndarray: A new boolean mask with the small objects removed.
+    """
+    n = max(int(np.ceil(min_size)), 0)
+    size = {"max_size": max(n - 1, 0)} if _HAS_MAX_SIZE else {"min_size": n}
+    return morphology.remove_small_objects(ar, connectivity=connectivity, **size)
 
 
 ###################################################################################################

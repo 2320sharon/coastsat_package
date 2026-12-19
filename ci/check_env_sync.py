@@ -3,7 +3,7 @@
     python ci/check_env_sync.py
 
 The CI matrix cannot use pixi.lock -- a lockfile pins exactly one interpreter, and the point
-of the matrix is to span four. So ci/environment.yml restates the same conda-forge stack with
+of the matrix is to span several. So ci/environment.yml restates the same conda-forge stack with
 the `python` entry left out for the workflow to inject. Two hand-maintained copies of one
 dependency list drift the moment somebody adds a package to only one of them, and the failure
 mode is quiet: CI keeps passing against an environment that no longer resembles the one

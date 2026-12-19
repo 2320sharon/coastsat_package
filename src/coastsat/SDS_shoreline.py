@@ -557,8 +557,8 @@ def otsu_threshold(im, min_beach_area_pixels):
     otsu = im > min(
         threshold
     )  # only a single threshold but lets pretend there could be more
-    otsu_med = morphology.remove_small_objects(
-        otsu, min_size=int(min_beach_area_pixels), connectivity=2
+    otsu_med = SDS_tools.remove_small_objects(
+        otsu, int(min_beach_area_pixels), connectivity=2
     )
 
     return otsu_med, threshold
@@ -1840,11 +1840,11 @@ def classify_image_NN(im_ms, cloud_mask, min_beach_area, clf):
     im_swash = im_classif == 2
     im_water = im_classif == 3
     # remove small patches of sand or water that could be around the image (usually noise)
-    im_sand = morphology.remove_small_objects(
-        im_sand, min_size=min_beach_area, connectivity=2
+    im_sand = SDS_tools.remove_small_objects(
+        im_sand, min_beach_area, connectivity=2
     )
-    im_water = morphology.remove_small_objects(
-        im_water, min_size=min_beach_area, connectivity=2
+    im_water = SDS_tools.remove_small_objects(
+        im_water, min_beach_area, connectivity=2
     )
 
     im_labels = np.stack((im_sand, im_swash, im_water), axis=-1)
@@ -1906,11 +1906,11 @@ def classify_image_NN_sar(im_sar, cloud_mask, min_beach_area, clf):
     im_water = im_classif == 3
 
     # Remove small patches of sand or water that could be noise
-    im_sand = morphology.remove_small_objects(
-        im_sand, min_size=min_beach_area, connectivity=2
+    im_sand = SDS_tools.remove_small_objects(
+        im_sand, min_beach_area, connectivity=2
     )
-    im_water = morphology.remove_small_objects(
-        im_water, min_size=min_beach_area, connectivity=2
+    im_water = SDS_tools.remove_small_objects(
+        im_water, min_beach_area, connectivity=2
     )
 
     im_labels = np.stack((im_sand, im_swash, im_water), axis=-1)
@@ -2191,7 +2191,7 @@ def create_shoreline_buffer(im_shape, georef, image_epsg, pixel_size, settings):
         # Dilate the reference line into the buffer; without a reference shoreline the whole image is searched.
         max_dist_ref_pixels = int(np.ceil(settings["max_dist_ref"] / pixel_size))
         se = morphology.disk(max_dist_ref_pixels)
-        im_buffer = SDS_tools.binary_dilation(im_binary, se)
+        im_buffer = morphology.dilation(im_binary, se)
 
     return im_buffer
 

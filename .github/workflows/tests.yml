@@ -42,11 +42,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
-      # One broken interpreter should not hide the state of the other eleven.
+      # One broken interpreter should not hide the state of the others.
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     defaults:
       run:
         # Login shell so the micromamba hook is sourced (Git Bash on Windows picks it up too).
@@ -78,7 +78,7 @@ jobs:
         with:
           environment-file: ci/environment.yml
           environment-name: coastsat-ci
-          # Lets one environment file serve all twelve legs; ci/environment.yml pins no python.
+          # Lets one environment file serve every leg; ci/environment.yml pins no python.
           create-args: >-
             python=${{ matrix.python-version }}
           condarc: |
